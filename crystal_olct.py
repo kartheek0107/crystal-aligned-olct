@@ -13,3 +13,13 @@ class System:
         self.fc, self.Ts, self.T, self.Tg, self.U, self.Q, self.Ns, self.eps_max = fc, Ts, T, Tg, U, Q, Ns, eps_max
         self.Tsym = T + 2 * Tg
         self.t = np.arange(Ns) * T / Ns                       # receive window of one symbol
+
+    def tx(self, u_bins, eps, k, gam):
+        """Received samples (Ns x Q) of every subcarrier of one sensor in symbol k, before the hub transform."""
+        t = self.t + k * self.Tsym
+        th = (1 + eps) * (t + self.Ts) - self.Ts               # timer: decides when the waveform plays
+        x = th - k * self.Tsym
+        ph_rf = self.fc * ((1 + eps) * (t + self.Ts) - self.Ts - t)
+        ph_rf -= np.round(ph_rf[0])
+        base = np.exp(2j * np.pi * (ph_rf + 0.5 * gam * x ** 2))
+        return base[:, None] * np.exp(2j * np.pi * np.outer(x, u_bins) / self.T)
