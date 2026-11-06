@@ -23,3 +23,9 @@ class System:
         ph_rf -= np.round(ph_rf[0])
         base = np.exp(2j * np.pi * (ph_rf + 0.5 * gam * x ** 2))
         return base[:, None] * np.exp(2j * np.pi * np.outer(x, u_bins) / self.T)
+
+    def rx(self, y, gam, bins):
+        """Hub transform: dechirp then FFT, read at `bins`."""
+        w = np.exp(-2j * np.pi * 0.5 * gam * self.t ** 2)
+        Y = np.fft.fft(w[:, None] * y, axis=0) / self.Ns
+        return Y[np.mod(bins, self.Ns)]
