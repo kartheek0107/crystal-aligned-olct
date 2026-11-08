@@ -14,6 +14,10 @@ class System:
         self.Tsym = T + 2 * Tg
         self.t = np.arange(Ns) * T / Ns                       # receive window of one symbol
 
+    def gamma(self, k=0):
+        """Crystal-aligned chirp rate (Hz/s) at symbol k (beacon age Ts + k Tsym)."""
+        return -self.fc / (self.Ts + k * self.Tsym)
+
     def tx(self, u_bins, eps, k, gam):
         """Received samples (Ns x Q) of every subcarrier of one sensor in symbol k, before the hub transform."""
         t = self.t + k * self.Tsym
