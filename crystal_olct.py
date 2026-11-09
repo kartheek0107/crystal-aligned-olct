@@ -18,6 +18,10 @@ class System:
         """Crystal-aligned chirp rate (Hz/s) at symbol k (beacon age Ts + k Tsym)."""
         return -self.fc / (self.Ts + k * self.Tsym)
 
+    def bins(self):
+        b = np.arange(self.U)[:, None] * self.Q + np.arange(self.Q)[None, :]
+        return b - self.U * self.Q // 2                        # U x Q signed subcarrier indices
+
     def tx(self, u_bins, eps, k, gam):
         """Received samples (Ns x Q) of every subcarrier of one sensor in symbol k, before the hub transform."""
         t = self.t + k * self.Tsym
