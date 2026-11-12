@@ -37,3 +37,26 @@ class System:
         w = np.exp(-2j * np.pi * 0.5 * gam * self.t ** 2)
         Y = np.fft.fft(w[:, None] * y, axis=0) / self.Ns
         return Y[np.mod(bins, self.Ns)]
+
+    def matrices(self, scheme, eps, k=0):
+        """Per-user lists G[v][u]: Q x Q map from sensor u's symbols to the outputs used to detect sensor v."""
+        U = self.U
+        B = self.bins()
+        gam = self.gamma(k) if scheme == "crystal" else 0.0
+        S = [self.tx(B[u], eps[u], k, gam) for u in range(U)]
+        G = np.empty((U, U, self.Q, self.Q), complex)
+        for u in range(U):                                     # one transform for all sensors
+            Y = self.rx(S[u], gam, B.ravel())
+            G[:, u] = Y.reshape(U, self.Q, self.Q)
+        return G
+
+
+def sir(G, amp):
+    """Signal-to-interference ratio per sensor (own subcarrier vs everything else), noise-free."""
+    U, Q = len(amp), G.shape[2]
+    out = np.empty(U)
+    for v in range(U):
+        P = np.abs(G[v]) ** 2 * (amp ** 2)[:, None, None]
+        d = np.trace(P[v])
+        out[v] = d / (P.sum() - d)
+    return out
