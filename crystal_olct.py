@@ -32,9 +32,9 @@ class System:
         base = np.exp(2j * np.pi * (ph_rf + 0.5 * gam * x ** 2))
         return base[:, None] * np.exp(2j * np.pi * np.outer(x, u_bins) / self.T)
 
-    def rx(self, y, gam, bins):
-        """Hub transform: dechirp then FFT, read at `bins`."""
-        w = np.exp(-2j * np.pi * 0.5 * gam * self.t ** 2)
+    def rx(self, y, gam, bins, cfo=0.0):
+        """Hub transform: dechirp (and optional per-user CFO removal) then FFT, read at `bins`."""
+        w = np.exp(-2j * np.pi * (0.5 * gam * self.t ** 2 + cfo * self.t))
         Y = np.fft.fft(w[:, None] * y, axis=0) / self.Ns
         return Y[np.mod(bins, self.Ns)]
 
@@ -45,9 +45,14 @@ class System:
         gam = self.gamma(k) if scheme == "crystal" else 0.0
         S = [self.tx(B[u], eps[u], k, gam) for u in range(U)]
         G = np.empty((U, U, self.Q, self.Q), complex)
-        for u in range(U):                                     # one transform for all sensors
-            Y = self.rx(S[u], gam, B.ravel())
-            G[:, u] = Y.reshape(U, self.Q, self.Q)
+        if scheme == "genie":                      # hub knows every carrier error: one FFT per sensor
+            for v in range(U):
+                for u in range(U):
+                    G[v, u] = self.rx(S[u], 0.0, B[v], self.fc * eps[v])
+        else:                                                  # one transform for all sensors
+            for u in range(U):
+                Y = self.rx(S[u], gam, B.ravel())
+                G[:, u] = Y.reshape(U, self.Q, self.Q)
         return G
 
 
