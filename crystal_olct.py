@@ -13,14 +13,16 @@ class System:
         self.fc, self.Ts, self.T, self.Tg, self.U, self.Q, self.Ns, self.eps_max = fc, Ts, T, Tg, U, Q, Ns, eps_max
         self.Tsym = T + 2 * Tg
         self.t = np.arange(Ns) * T / Ns                       # receive window of one symbol
+        self.guard = int(np.ceil(2 * eps_max * fc * T))       # OFDMA guard between neighbouring users (bins)
 
     def gamma(self, k=0):
         """Crystal-aligned chirp rate (Hz/s) at symbol k (beacon age Ts + k Tsym)."""
         return -self.fc / (self.Ts + k * self.Tsym)
 
-    def bins(self):
-        b = np.arange(self.U)[:, None] * self.Q + np.arange(self.Q)[None, :]
-        return b - self.U * self.Q // 2                        # U x Q signed subcarrier indices
+    def bins(self, guard=0):
+        step = self.Q + guard
+        b = np.arange(self.U)[:, None] * step + np.arange(self.Q)[None, :]
+        return b - (self.U * step - guard) // 2                # U x Q signed subcarrier indices
 
     def tx(self, u_bins, eps, k, gam):
         """Received samples (Ns x Q) of every subcarrier of one sensor in symbol k, before the hub transform."""
@@ -41,11 +43,12 @@ class System:
     def matrices(self, scheme, eps, k=0):
         """Per-user lists G[v][u]: Q x Q map from sensor u's symbols to the outputs used to detect sensor v."""
         U = self.U
-        B = self.bins()
+        guard = self.guard if scheme == "guard" else 0
+        B = self.bins(guard)
         gam = self.gamma(k) if scheme == "crystal" else 0.0
         S = [self.tx(B[u], eps[u], k, gam) for u in range(U)]
         G = np.empty((U, U, self.Q, self.Q), complex)
-        if scheme == "genie":                      # hub knows every carrier error: one FFT per sensor
+        if scheme in ("genie", "guard"):           # hub knows every carrier error: one FFT per sensor
             for v in range(U):
                 for u in range(U):
                     G[v, u] = self.rx(S[u], 0.0, B[v], self.fc * eps[v])
