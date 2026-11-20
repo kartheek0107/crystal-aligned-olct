@@ -45,7 +45,7 @@ class System:
         U = self.U
         guard = self.guard if scheme == "guard" else 0
         B = self.bins(guard)
-        gam = self.gamma(k) if scheme == "crystal" else 0.0
+        gam = {"crystal": self.gamma(k), "ocdm": self.U * self.Q / self.T ** 2}.get(scheme, 0.0)
         S = [self.tx(B[u], eps[u], k, gam) for u in range(U)]
         G = np.empty((U, U, self.Q, self.Q), complex)
         if scheme in ("genie", "guard"):           # hub knows every carrier error: one FFT per sensor
