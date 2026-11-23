@@ -15,9 +15,9 @@ class System:
         self.t = np.arange(Ns) * T / Ns                       # receive window of one symbol
         self.guard = int(np.ceil(2 * eps_max * fc * T))       # OFDMA guard between neighbouring users (bins)
 
-    def gamma(self, k=0):
-        """Crystal-aligned chirp rate (Hz/s) at symbol k (beacon age Ts + k Tsym)."""
-        return -self.fc / (self.Ts + k * self.Tsym)
+    def gamma(self, k=0, adapt=True):
+        """Crystal-aligned chirp rate (Hz/s); adapt=True follows the drift of symbol k."""
+        return -self.fc / (self.Ts + (k * self.Tsym if adapt else 0.0))
 
     def bins(self, guard=0):
         step = self.Q + guard
@@ -40,12 +40,12 @@ class System:
         Y = np.fft.fft(w[:, None] * y, axis=0) / self.Ns
         return Y[np.mod(bins, self.Ns)]
 
-    def matrices(self, scheme, eps, k=0):
+    def matrices(self, scheme, eps, k=0, adapt=True):
         """Per-user lists G[v][u]: Q x Q map from sensor u's symbols to the outputs used to detect sensor v."""
         U = self.U
         guard = self.guard if scheme == "guard" else 0
         B = self.bins(guard)
-        gam = {"crystal": self.gamma(k), "ocdm": self.U * self.Q / self.T ** 2}.get(scheme, 0.0)
+        gam = {"crystal": self.gamma(k, adapt), "ocdm": self.U * self.Q / self.T ** 2}.get(scheme, 0.0)
         S = [self.tx(B[u], eps[u], k, gam) for u in range(U)]
         G = np.empty((U, U, self.Q, self.Q), complex)
         if scheme in ("genie", "guard"):           # hub knows every carrier error: one FFT per sensor
