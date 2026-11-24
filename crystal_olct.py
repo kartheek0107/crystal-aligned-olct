@@ -29,6 +29,8 @@ class System:
         t = self.t + k * self.Tsym
         th = (1 + eps) * (t + self.Ts) - self.Ts               # timer: decides when the waveform plays
         x = th - k * self.Tsym
+        if np.any(x < -self.Tg - 1e-9) or np.any(x > self.T + self.Tg + 1e-9):
+            raise ValueError("timing error exceeds the guard interval")
         ph_rf = self.fc * ((1 + eps) * (t + self.Ts) - self.Ts - t)
         ph_rf -= np.round(ph_rf[0])
         base = np.exp(2j * np.pi * (ph_rf + 0.5 * gam * x ** 2))
