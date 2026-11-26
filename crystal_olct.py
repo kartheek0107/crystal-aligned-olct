@@ -2,7 +2,7 @@
 
 Hub time t = 0 is the start of the first useful symbol; the beacon left the hub at t = -Ts.
 A sensor whose crystal is fast by eps counts local time
-    theta(t) = (1+eps)(t + Ts) - Ts
+    theta(t) = (1+eps)(t + Ts - zeta) - Ts        (zeta: beacon timestamp error)
 and its carrier phase is 2 pi fc theta(t).  No small-eps approximation is made anywhere below.
 """
 import numpy as np
@@ -24,14 +24,16 @@ class System:
         b = np.arange(self.U)[:, None] * step + np.arange(self.Q)[None, :]
         return b - (self.U * step - guard) // 2                # U x Q signed subcarrier indices
 
-    def tx(self, u_bins, eps, k, gam):
-        """Received samples (Ns x Q) of every subcarrier of one sensor in symbol k, before the hub transform."""
+    def tx(self, u_bins, eps, k, gam, zeta=0.0, eps_t=None):
+        """Received samples (Ns x Q) of every subcarrier of one sensor in symbol k, before the hub transform.
+        eps_t: error of a separate timer crystal (default: same crystal as the carrier)."""
+        et = eps if eps_t is None else eps_t
         t = self.t + k * self.Tsym
-        th = (1 + eps) * (t + self.Ts) - self.Ts               # timer: decides when the waveform plays
+        th = (1 + et) * (t + self.Ts - zeta) - self.Ts         # timer: decides when the waveform plays
         x = th - k * self.Tsym
         if np.any(x < -self.Tg - 1e-9) or np.any(x > self.T + self.Tg + 1e-9):
             raise ValueError("timing error exceeds the guard interval")
-        ph_rf = self.fc * ((1 + eps) * (t + self.Ts) - self.Ts - t)
+        ph_rf = self.fc * ((1 + eps) * (t + self.Ts - zeta) - self.Ts - t)
         ph_rf -= np.round(ph_rf[0])
         base = np.exp(2j * np.pi * (ph_rf + 0.5 * gam * x ** 2))
         return base[:, None] * np.exp(2j * np.pi * np.outer(x, u_bins) / self.T)
@@ -42,15 +44,16 @@ class System:
         Y = np.fft.fft(w[:, None] * y, axis=0) / self.Ns
         return Y[np.mod(bins, self.Ns)]
 
-    def matrices(self, scheme, eps, k=0, adapt=True):
+    def matrices(self, scheme, eps, k=0, zeta=None, eps_t=None, adapt=True):
         """Per-user lists G[v][u]: Q x Q map from sensor u's symbols to the outputs used to detect sensor v."""
         U = self.U
+        zeta = np.zeros(U) if zeta is None else zeta
         guard = self.guard if scheme == "guard" else 0
         B = self.bins(guard)
         gam = {"crystal": self.gamma(k, adapt), "ocdm": self.U * self.Q / self.T ** 2}.get(scheme, 0.0)
-        S = [self.tx(B[u], eps[u], k, gam) for u in range(U)]
+        S = [self.tx(B[u], eps[u], k, gam, zeta[u], None if eps_t is None else eps_t[u]) for u in range(U)]
         G = np.empty((U, U, self.Q, self.Q), complex)
-        if scheme in ("genie", "guard"):           # hub knows every carrier error: one FFT per sensor
+        if scheme in ("genie", "guard"):                       # hub knows every carrier error: one FFT per sensor
             for v in range(U):
                 for u in range(U):
                     G[v, u] = self.rx(S[u], 0.0, B[v], self.fc * eps[v])
