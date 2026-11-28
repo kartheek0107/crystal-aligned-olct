@@ -21,3 +21,10 @@ for _ in range(50):
     f = np.polyfit(S.t, np.unwrap(np.angle(y)), 1)[0] / (2 * np.pi) * S.T
     worst = max(worst, abs(f - (e * S.fc + g * e * S.Ts) * S.T))
 print(f"offset-shift law: worst error {worst:.2e} bins"); assert worst < 5e-3
+# 3) full lattice: common residual delta gives SIR sinc^2/(1-sinc^2) (middle sensors)
+for d in (0.02, 0.1, 0.3):
+    e = np.zeros(16); G = S.matrices("crystal", e, eps_t=e - d / (S.fc * S.T))
+    s = np.median(obma.sir(G, np.ones(16))); th = np.sinc(d) ** 2 / (1 - np.sinc(d) ** 2)
+    print(f"delta={d}: simulated {db(s):.2f} dB, formula {db(th):.2f} dB"); assert abs(db(s / th)) < 0.6
+# 4) crystal drift during Ts (0.1 ppm/s) moves the bin by fc*e1*Ts*T/2
+print(f"drift 0.1 ppm/s: {S.fc*0.1e-6*S.Ts*S.T/2:.4f} bins")
