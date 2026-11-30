@@ -64,6 +64,37 @@ class System:
         return G
 
 
+PIL = np.array([0, 5, 10, 15])
+DAT = np.array([i for i in range(16) if i not in (0, 5, 10, 15)])
+
+
+def detect(Z, pilots):
+    """Pilot-only equaliser for one sensor. Z: Q x nsym outputs, pilots: 4 x nsym known symbols."""
+    h = Z[PIL] * np.conj(pilots)
+    slope = np.angle(np.sum(h[1:] * np.conj(h[:-1]), axis=0)) / 5.0      # delay -> linear phase over bins
+    q = np.arange(16)[:, None]
+    g = np.mean(h * np.exp(-1j * slope * PIL[:, None]), axis=0)
+    return Z[DAT] * np.conj(g * np.exp(1j * slope * q[DAT]))
+
+
+def qpsk(bits):
+    return ((1 - 2 * bits[0]) + 1j * (1 - 2 * bits[1])) / np.sqrt(2)
+
+
+def simulate(G, amp, snr_lin, nsym, rng):
+    """Uncoded QPSK; returns bit errors per sensor. Noise per bin has variance 1/snr."""
+    U = len(amp)
+    b = rng.integers(0, 2, (2, U, 16, nsym))
+    X = qpsk(b) * amp[:, None, None]
+    err = np.empty(U)
+    for v in range(U):
+        Z = np.einsum("uqp,ups->qs", G[v], X)
+        Z = Z + (rng.normal(size=Z.shape) + 1j * rng.normal(size=Z.shape)) / np.sqrt(2 * snr_lin)
+        D = detect(Z, qpsk(b[:, v][:, PIL]))
+        err[v] = np.sum((D.real < 0) != b[0, v][DAT]) + np.sum((D.imag < 0) != b[1, v][DAT])
+    return err
+
+
 def sir(G, amp):
     """Signal-to-interference ratio per sensor (own subcarrier vs everything else), noise-free."""
     U, Q = len(amp), G.shape[2]
