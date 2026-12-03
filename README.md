@@ -24,6 +24,14 @@ python3 demo.py
 python3 tests/test_core.py
 ```
 
+## Not included
+
+The scripts for the full Monte-Carlo study, the ECG transmission experiment, the joint-MMSE baseline and the figures are not part of this release.
+
+## Citation
+
+The citation will be added after publication.
+
 ## License
 
 MIT, see `LICENSE`.

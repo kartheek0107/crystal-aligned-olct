@@ -1,3 +1,4 @@
+# Crystal-aligned OLCT uplink: signal model and receivers (core of the letter).
 """Asynchronous body-area uplink with one crystal per sensor: exact signal model and receivers.
 
 Hub time t = 0 is the start of the first useful symbol; the beacon left the hub at t = -Ts.
